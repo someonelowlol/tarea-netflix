@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Netflix Pastel</title>
+
+<style>
+:root{
+    --bg:#f8f6ff;
+    --primary:#c8b6ff;
+    --secondary:#ffd6e0;
+    --accent:#bde0fe;
+    --card:#ffffff;
+    --text:#444;
+}
+
+body.dark{
+    --bg:#1e1e2f;
+    --primary:#2a2a40;
+    --secondary:#44446a;
+    --accent:#6c63ff;
+    --card:#2f2f4f;
+    --text:#f1f1f1;
+}
+
+*{box-sizing:border-box;}
+
+body{
+    margin:0;
+    font-family:'Segoe UI',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    transition:.3s;
+}
+
+header{
+    position:fixed;
+    top:0;
+    width:100%;
+    background:var(--primary);
+    padding:12px 20px;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    z-index:1000;
+}
+
+.logo{font-weight:bold;font-size:18px;color:white;}
+
+nav{display:flex;gap:15px;}
+
+nav a{
+    text-decoration:none;
+    color:white;
+    font-weight:500;
+    cursor:pointer;
+}
+
+nav a.active{text-decoration:underline;}
+
+.search-container{
+    display:flex;
+    gap:5px;
+}
+
+.search-container input{
+    padding:6px;
+    border-radius:20px;
+    border:none;
+    outline:none;
+}
+
+button{
+    border:none;
+    padding:6px 12px;
+    border-radius:20px;
+    cursor:pointer;
+    background:var(--secondary);
+}
+
+.theme-btn{
+    background:var(--accent);
+    color:white;
+}
+
+main{
+    margin-top:120px;
+    padding:15px;
+}
+
+.carousel{
+    margin-bottom:40px;
+}
+
+.carousel-container{
+    display:flex;
+    gap:12px;
+    overflow-x:auto;
+}
+
+.carousel-item{
+    min-width:150px;
+    cursor:pointer;
+}
+
+.carousel-item img{
+    width:100%;
+    height:220px;
+    object-fit:cover;
+    border-radius:12px;
+}
+
+.grid{
+    display:grid;
+    gap:15px;
+    grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+}
+
+.card img{
+    width:100%;
+    height:200px;
+    object-fit:cover;
+    border-radius:12px;
+}
+
+.seasons{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+    gap:15px;
+    margin-top:15px;
+}
+
+.season-card img{
+    width:100%;
+    border-radius:10px;
+}
+
+.modal{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.6);
+    overflow:auto;
+    padding:20px;
+    z-index:2000;
+}
+
+.modal-content{
+    background:var(--card);
+    padding:20px;
+    border-radius:15px;
+    max-width:800px;
+    margin:auto;
+}
+
+.cast{
+    display:flex;
+    gap:10px;
+    overflow-x:auto;
+}
+
+.cast-item{
+    text-align:center;
+    cursor:pointer;
+    flex-shrink:0;
+}
+
+.cast-item img{
+    width:70px;
+    height:70px;
+    border-radius:50%;
+    object-fit:cover;
+}
+
+@media(max-width:600px){
+    header{flex-direction:column;align-items:flex-start;}
+    main{margin-top:170px;}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="logo">🎬 Netflix Pastel</div>
+
+<nav>
+<a id="home-link" class="active">Inicio</a>
+<a id="movies-link">Películas</a>
+<a id="tv-link">Series</a>
+</nav>
+
+<div class="search-container">
+<input type="text" id="search-input" placeholder="Buscar...">
+<button onclick="search()">🔎</button>
+<button class="theme-btn" onclick="toggleTheme()">🌙/☀️</button>
+</div>
+</header>
+
+<main id="main-content"></main>
+
+<div id="modal" class="modal">
+<div class="modal-content">
+<span onclick="closeModal()" style="float:right;cursor:pointer;">✕</span>
+<div id="modal-body"></div>
+</div>
+</div>
+
+<script>
+const apiKey='16fd36ca6d5933beac71b9a6e7b5b441';
+const baseUrl='https://api.themoviedb.org/3';
+const imageBaseUrl='https://image.tmdb.org/t/p/w500';
+
+const mainContent=document.getElementById('main-content');
+const modal=document.getElementById('modal');
+const modalBody=document.getElementById('modal-body');
+
+document.getElementById('home-link').onclick=()=>loadHome();
+document.getElementById('movies-link').onclick=()=>loadMovies();
+document.getElementById('tv-link').onclick=()=>loadTV();
+
+loadHome();
+
+/* THEME */
+function toggleTheme(){
+document.body.classList.toggle('dark');
+}
+
+/* SEARCH */
+async function search(){
+const query=document.getElementById('search-input').value.trim();
+if(!query) return;
+
+const movies=await fetchData(`${baseUrl}/search/movie?api_key=${apiKey}&language=es&query=${query}`);
+const tv=await fetchData(`${baseUrl}/search/tv?api_key=${apiKey}&language=es&query=${query}`);
+
+const results=[...movies.results,...tv.results];
+
+mainContent.innerHTML=`<h2>Resultados</h2>
+<div class="grid">
+${results.map(item=>`
+<div class="card" onclick="showDetails(${item.id},'${item.title?'movie':'tv'}')">
+<img src="${imageBaseUrl}${item.poster_path}">
+</div>`).join('')}
+</div>`;
+}
+
+/* HOME */
+async function loadHome(){
+setActive('home-link');
+const movies=await fetchData(`${baseUrl}/movie/popular?api_key=${apiKey}&language=es`);
+const tv=await fetchData(`${baseUrl}/tv/popular?api_key=${apiKey}&language=es`);
+
+mainContent.innerHTML=
+createCarousel('Películas Populares',movies.results,'movie')+
+createCarousel('Series Populares',tv.results,'tv');
+}
+
+function createCarousel(title,items,type){
+return `<div class="carousel">
+<h2>${title}</h2>
+<div class="carousel-container">
+${items.slice(0,15).map(item=>`
+<div class="carousel-item" onclick="showDetails(${item.id},'${type}')">
+<img src="${imageBaseUrl}${item.poster_path}">
+<p>${item.title||item.name}</p>
+</div>`).join('')}
+</div></div>`;
+}
+
+/* GRID */
+async function loadMovies(){
+setActive('movies-link');
+const movies=await fetchData(`${baseUrl}/movie/popular?api_key=${apiKey}&language=es`);
+renderGrid(movies.results,'movie');
+}
+
+async function loadTV(){
+setActive('tv-link');
+const tv=await fetchData(`${baseUrl}/tv/popular?api_key=${apiKey}&language=es`);
+renderGrid(tv.results,'tv');
+}
+
+function renderGrid(items,type){
+mainContent.innerHTML=`<div class="grid">
+${items.map(item=>`
+<div class="card" onclick="showDetails(${item.id},'${type}')">
+<img src="${imageBaseUrl}${item.poster_path}">
+</div>`).join('')}
+</div>`;
+}
+
+function setActive(id){
+document.querySelectorAll('nav a').forEach(a=>a.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+}
+
+/* DETAILS */
+async function showDetails(id,type){
+modal.style.display='block';
+modalBody.innerHTML='Cargando...';
+
+const details=await fetchData(`${baseUrl}/${type}/${id}?api_key=${apiKey}&language=es`);
+const videos=await fetchData(`${baseUrl}/${type}/${id}/videos?api_key=${apiKey}`);
+const credits=await fetchData(`${baseUrl}/${type}/${id}/credits?api_key=${apiKey}`);
+
+const trailer=videos.results.find(v=>v.type==='Trailer'&&v.site==='YouTube');
+const trailerHtml=trailer?
+`<iframe width="100%" height="315"
+src="https://www.youtube.com/embed/${trailer.key}"
+allowfullscreen></iframe>`:'';
+
+let seasonsHtml='';
+if(type==='tv' && details.seasons){
+seasonsHtml=`<h3>Temporadas</h3>
+<div class="seasons">
+${details.seasons.map(s=>`
+<div class="season-card">
+<img src="${s.poster_path?imageBaseUrl+s.poster_path:''}">
+<p><strong>${s.name}</strong></p>
+<p>${s.episode_count} episodios</p>
+<p>${s.air_date?s.air_date.split('-')[0]:''}</p>
+</div>`).join('')}
+</div>`;
+}
+
+const castHtml=credits.cast.slice(0,10).map(actor=>`
+<div class="cast-item" onclick="showActor(${actor.id})">
+<img src="${actor.profile_path?imageBaseUrl+actor.profile_path:''}">
+<p>${actor.name}</p>
+</div>`).join('');
+
+modalBody.innerHTML=`
+<img src="${imageBaseUrl}${details.poster_path}">
+<h2>${details.title||details.name}</h2>
+<p>${details.overview}</p>
+${trailerHtml}
+${seasonsHtml}
+<h3>Reparto</h3>
+<div class="cast">${castHtml}</div>
+<button onclick="closeModal()">Cerrar</button>`;
+}
+
+/* ACTOR */
+async function showActor(id){
+const actor=await fetchData(`${baseUrl}/person/${id}?api_key=${apiKey}&language=es`);
+const movies=await fetchData(`${baseUrl}/person/${id}/movie_credits?api_key=${apiKey}&language=es`);
+
+modalBody.innerHTML=`
+<img src="${actor.profile_path?imageBaseUrl+actor.profile_path:''}">
+<h2>${actor.name}</h2>
+<p>${actor.biography||'Biografía no disponible'}</p>
+<h3>Películas</h3>
+<div class="carousel-container">
+${movies.cast.slice(0,15).map(m=>`
+<div class="carousel-item" onclick="showDetails(${m.id},'movie')">
+<img src="${m.poster_path?imageBaseUrl+m.poster_path:''}">
+<p>${m.title}</p>
+</div>`).join('')}
+</div>
+<button onclick="closeModal()">Cerrar</button>`;
+}
+
+function closeModal(){modal.style.display='none';}
+
+async function fetchData(url){
+const res=await fetch(url);
+return res.json();
+}
+</script>
+
+</body>
+</html>
